@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // GLOBAL HELPERS
+    // -------------------------------------------------------------------------
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'zaheerahemad00100@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // INQUIRIES COLLECTION
+    // -------------------------------------------------------------------------
+    
+    match /inquiries/{inquiryId} {
+      function isValidInquiry(data) {
+        return data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 200 &&
+               data.email is string && data.email.size() > 2 && data.email.size() <= 200 &&
+               (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+               data.subject is string && data.subject in ['Building Planning', 'Structural Design', 'Construction Services', 'Other Inquiry'] &&
+               data.message is string && data.message.size() > 0 && data.message.size() <= 10000 &&
+               data.status is string && data.status in ['pending', 'contacted', 'completed'];
+      }
+
+      // Public can create inquiries
+      allow create: if isValidId(inquiryId) && 
+                      isValidInquiry(incoming()) && 
+                      incoming().status == 'pending' &&
+                      incoming().createdAt == request.time;
+      
+      // Admins can manage inquiries
+      allow read: if isAdmin();
+      allow list: if isAdmin();
+      
+      allow update: if isAdmin() && 
+                      isValidInquiry(incoming()) &&
+                      incoming().createdAt == existing().createdAt;
+      
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // ADMINS COLLECTION
+    // -------------------------------------------------------------------------
+    
+    match /admins/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAdmin(); // Only existing admins can add new admins
+    }
+  }
+}

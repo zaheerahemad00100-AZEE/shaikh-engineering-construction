@@ -1,0 +1,37 @@
+{
+  "entities": {
+    "inquiry": {
+      "title": "Inquiry",
+      "description": "A contact or consultation request from the website",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "description": "Full name of the inquirer" },
+        "email": { "type": "string", "format": "email", "description": "Email address of the inquirer" },
+        "phone": { "type": "string", "description": "Phone number of the inquirer (optional in form but useful)" },
+        "subject": { "type": "string", "enum": ["Building Planning", "Structural Design", "Construction Services", "Other Inquiry"] },
+        "message": { "type": "string", "description": "Message or details of the inquiry" },
+        "status": { "type": "string", "enum": ["pending", "contacted", "completed"], "description": "Current status of the inquiry" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the inquiry was submitted" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "When the inquiry was last updated" }
+      },
+      "required": ["fullName", "email", "subject", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/inquiries/{inquiryId}": {
+      "schema": "inquiry",
+      "description": "Store all customer inquiries"
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "title": "Admin",
+        "type": "object",
+        "properties": {
+          "email": { "type": "string" },
+          "role": { "type": "string", "enum": ["admin"] }
+        }
+      },
+      "description": "Authorized administrators"
+    }
+  }
+}
